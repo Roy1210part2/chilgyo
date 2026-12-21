@@ -409,6 +409,36 @@
     toast('칠교 7조각을 놓았어요. 조각을 옮겨 모양을 만들어 보세요!');
   }
 
+  // 도형 세트: 여러 다각형을 크기를 섞어 화이트보드에 줄지어 놓기
+  function addShapeSet() {
+    pushHistory();
+    const r = board.getBoundingClientRect();
+    const sizes = [0.6, 1, 1.4];
+    const list = SHAPES.map((s, i) => ({ pts: s.pts, scale: sizes[i % 3] * placeSize }));
+    const margin = 20, gap = 16;
+    let x = margin, y = margin, rowH = 0;
+    const ids = [];
+    for (const it of list) {
+      const b = bboxOf([it.pts]);
+      const w = (b.maxX - b.minX) * it.scale, h = (b.maxY - b.minY) * it.scale;
+      if (x + w > r.width - margin && x > margin) { x = margin; y += rowH + gap; rowH = 0; }
+      const s = {
+        id: nextId++, geom: [[clone(it.pts)]],
+        x: x - b.minX * it.scale, y: y - b.minY * it.scale,
+        rot: 0, scale: it.scale, flip: false,
+        color: COLORS[colorIdx++ % (COLORS.length - 1)],
+      };
+      shapes.push(s);
+      ids.push(s.id);
+      x += w + gap;
+      rowH = Math.max(rowH, h);
+    }
+    selected.clear();
+    setDrawMode(false);
+    render();
+    toast(`여러 가지 도형 ${ids.length}개를 놓았어요. 옮기고 겹쳐서 꾸며 보세요!`);
+  }
+
   function setColor(c) {
     const sel = selShapes();
     if (!sel.length) return;
@@ -798,6 +828,7 @@
   $('btnUndo').onclick = undo;
   $('btnRedo').onclick = redo;
   $('btnDraw').onclick = () => setDrawMode(!drawMode);
+  $('btnSet').onclick = addShapeSet;
   $('btnTangram').onclick = addTangram;
   $('btnExport').onclick = exportPNG;
   $('btnClear').onclick = clearAll;
