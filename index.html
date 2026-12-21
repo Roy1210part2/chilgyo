@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>다각형 칠교 화이트보드</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>🧩 다각형 칠교 화이트보드</h1>
+    <div class="tools">
+      <button id="btnMerge" class="primary" title="선택한 도형(선택이 없으면 전체)의 겹치거나 맞닿은 변을 합쳐 하나의 모양으로 만듭니다">✨ 모양 만들기</button>
+      <button id="btnSplit" title="합친 모양을 다시 원래 조각으로 나눕니다">✂️ 나누기</button>
+      <span class="sep"></span>
+      <button id="btnUndo" title="실행 취소 (Ctrl+Z)">↶ 취소</button>
+      <button id="btnRedo" title="다시 실행 (Ctrl+Y)">↷ 다시</button>
+      <span class="sep"></span>
+      <button id="btnDraw" title="화이트보드를 클릭해 꼭짓점을 찍어 나만의 다각형을 만듭니다">✏️ 다각형 그리기</button>
+      <button id="btnTangram" title="칠교 7조각을 화이트보드에 놓습니다">🟥 칠교 세트</button>
+      <span class="sep"></span>
+      <label class="toggle" title="도형을 옮길 때 다른 도형의 꼭짓점·변에 자석처럼 붙습니다"><input type="checkbox" id="chkSnap" checked> 🧲 자석</label>
+      <label class="toggle"><input type="checkbox" id="chkGrid" checked> ▦ 모눈</label>
+      <span class="sep"></span>
+      <button id="btnExport" title="화이트보드를 그림 파일(PNG)로 저장합니다">💾 그림 저장</button>
+      <button id="btnClear" class="danger" title="화이트보드의 모든 도형을 지웁니다">🗑️ 모두 지우기</button>
+    </div>
+  </header>
+
+  <aside class="palette">
+    <h2>도형 고르기</h2>
+    <div class="size-pick">
+      <span>놓을 크기</span>
+      <div class="seg" id="sizeSeg">
+        <button data-size="0.6">작게</button>
+        <button data-size="1" class="on">보통</button>
+        <button data-size="1.5">크게</button>
+        <button data-size="2.2">아주 크게</button>
+      </div>
+    </div>
+    <div id="shapeList" class="shape-list"></div>
+  </aside>
+
+  <main class="board-wrap" id="boardWrap">
+    <svg id="board" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="gridSmall" width="20" height="20" patternUnits="userSpaceOnUse">
+          <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e8edf3" stroke-width="1"/>
+        </pattern>
+        <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse">
+          <rect width="100" height="100" fill="url(#gridSmall)"/>
+          <path d="M 100 0 L 0 0 0 100" fill="none" stroke="#d5dde7" stroke-width="1"/>
+        </pattern>
+      </defs>
+      <rect id="bg" x="0" y="0" width="100%" height="100%" fill="url(#grid)"/>
+      <g id="layerShapes"></g>
+      <g id="layerUI"></g>
+    </svg>
+    <div id="hint" class="hint">왼쪽에서 도형을 눌러 화이트보드에 놓고, 끌어서 옮기고, 손잡이로 돌리거나 크기를 바꿔 보세요. 도형끼리 겹쳐도 괜찮아요!</div>
+    <div id="toast" class="toast"></div>
+  </main>
+
+  <aside class="panel" id="panel">
+    <h2>꾸미기</h2>
+    <div id="panelEmpty" class="muted">도형을 눌러 선택하면 색·크기·각도를 바꿀 수 있어요.<br><br>
+      <b>여러 개 선택</b>: Shift를 누른 채 클릭하거나, 빈 곳을 끌어서 상자로 고르기<br><br>
+      <b>모양 만들기</b>: 아무것도 선택하지 않으면 화이트보드의 모든 도형을 합쳐요.
+    </div>
+    <div id="panelBody" hidden>
+      <div class="field">
+        <label>색깔</label>
+        <div id="colorSwatches" class="swatches"></div>
+        <input type="color" id="colorPicker" value="#ff6b6b" title="다른 색 고르기">
+      </div>
+      <div class="field" id="fieldSize">
+        <label>크기 <span id="sizeVal">100%</span></label>
+        <input type="range" id="sizeRange" min="20" max="400" step="5" value="100">
+      </div>
+      <div class="field" id="fieldRot">
+        <label>각도 <span id="rotVal">0°</span></label>
+        <input type="range" id="rotRange" min="0" max="359" step="1" value="0">
+      </div>
+      <div class="btn-grid">
+        <button id="btnRotL" title="왼쪽으로 15° (Q)">⟲ 15°</button>
+        <button id="btnRotR" title="오른쪽으로 15° (E)">⟳ 15°</button>
+        <button id="btnSmaller" title="작게 (-)">➖ 작게</button>
+        <button id="btnBigger" title="크게 (+)">➕ 크게</button>
+        <button id="btnFlipH" title="좌우 뒤집기">↔ 좌우</button>
+        <button id="btnFlipV" title="상하 뒤집기">↕ 상하</button>
+        <button id="btnFront" title="맨 앞으로">⬆ 맨 앞</button>
+        <button id="btnBack" title="맨 뒤로">⬇ 맨 뒤</button>
+        <button id="btnDup" title="복제 (Ctrl+D)">⧉ 복제</button>
+        <button id="btnDel" class="danger" title="지우기 (Delete)">✕ 지우기</button>
+      </div>
+      <div id="selInfo" class="muted small"></div>
+    </div>
+  </aside>
+
+  <script src="vendor/polygon-clipping.umd.min.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
