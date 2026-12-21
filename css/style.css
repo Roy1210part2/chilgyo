@@ -94,3 +94,9 @@ h2 { font-size: 15px; margin: 4px 0 10px; }
   .topbar h1 { font-size: 15px; }
   .shape-list { grid-template-columns: 1fr; }
 }
+
+.dialog { position: absolute; inset: 0; background: rgba(17,24,39,.35); display: flex; align-items: center; justify-content: center; }
+.dialog[hidden] { display: none; }
+.dialog-box { background: #fff; border-radius: 14px; padding: 20px 22px; box-shadow: 0 10px 30px rgba(0,0,0,.2); max-width: 320px; }
+.dialog-box p { margin: 0 0 16px; font-size: 15px; }
+.dialog-btns { display: flex; gap: 8px; justify-content: flex-end; }

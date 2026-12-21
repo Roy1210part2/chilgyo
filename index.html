@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>다각형 칠교 화이트보드</title>
+  <meta name="claude:search" content="학생들이 여러 가지 다각형과 칠교 조각을 화이트보드에 놓고 옮기고 돌리고 크기와 색을 바꾸며 자유롭게 모양을 꾸미는 교실용 웹 앱입니다. 도형끼리 겹쳐도 되고, 모양 만들기를 누르면 맞닿거나 겹친 도형들의 변이 합쳐져 하나의 테두리가 됩니다. 칠교놀이, 탱그램, 도형 퍼즐, 수학 교구와 비슷합니다.">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -59,6 +60,15 @@
     </svg>
     <div id="hint" class="hint">왼쪽에서 도형을 눌러 화이트보드에 놓고, 끌어서 옮기고, 손잡이로 돌리거나 크기를 바꿔 보세요. 도형끼리 겹쳐도 괜찮아요!</div>
     <div id="toast" class="toast"></div>
+    <div id="dialog" class="dialog" hidden>
+      <div class="dialog-box">
+        <p id="dialogMsg"></p>
+        <div class="dialog-btns">
+          <button id="dialogNo">아니요</button>
+          <button id="dialogYes" class="danger">네, 지울래요</button>
+        </div>
+      </div>
+    </div>
   </main>
 
   <aside class="panel" id="panel">

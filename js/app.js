@@ -524,11 +524,22 @@
 
   function clearAll() {
     if (!shapes.length) return;
-    if (!confirm('화이트보드의 모든 도형을 지울까요?')) return;
-    pushHistory();
-    shapes = [];
-    selected.clear();
-    render();
+    askConfirm('화이트보드의 모든 도형을 지울까요? (↶ 취소로 되돌릴 수 있어요)', () => {
+      pushHistory();
+      shapes = [];
+      selected.clear();
+      render();
+    });
+  }
+
+  // 브라우저 confirm 대신 화면 안 대화상자 (claude.ai 링크에서는 confirm이 막힘)
+  function askConfirm(msg, onYes) {
+    const dlg = $('dialog');
+    $('dialogMsg').textContent = msg;
+    dlg.hidden = false;
+    const close = () => { dlg.hidden = true; $('dialogYes').onclick = $('dialogNo').onclick = null; };
+    $('dialogYes').onclick = () => { close(); onYes(); };
+    $('dialogNo').onclick = close;
   }
 
   // ---------- 모양 만들기 (합집합) ----------
@@ -812,14 +823,36 @@
       const ctx = c.getContext('2d');
       ctx.scale(scale, scale);
       ctx.drawImage(img, 0, 0);
-      const a = document.createElement('a');
       const now = new Date();
       const stamp = `${now.getMonth() + 1}${String(now.getDate()).padStart(2, '0')}-${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
-      a.download = `칠교-${stamp}.png`;
-      a.href = c.toDataURL('image/png');
-      a.click();
+      const filename = `chilgyo-${stamp}.png`;
+      c.toBlob((blob) => saveFile(filename, blob), 'image/png');
     };
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  // claude.ai 링크에서는 downloads 기능으로, 그냥 열었을 때는 일반 다운로드로 저장
+  async function saveFile(filename, blob) {
+    if (window.claude && typeof window.claude.use === 'function') {
+      let dl = null;
+      try { dl = await window.claude.use('downloads'); } catch (e) { dl = null; }
+      if (!dl) return toast('여기서는 그림 저장을 할 수 없어요');
+      try {
+        await dl.save({ filename, data: blob });
+        toast('그림을 저장했어요');
+      } catch (e) {
+        if (e && e.code === 'declined') return;
+        toast('그림을 저장하지 못했어요');
+      }
+      return;
+    }
+    const a = document.createElement('a');
+    a.download = filename;
+    a.href = URL.createObjectURL(blob);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
 
   // ---------- 버튼 / 키보드 ----------
@@ -866,6 +899,7 @@
     if (mod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); redo(); return; }
     if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSel(); return; }
     if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); selected = new Set(shapes.map((s) => s.id)); render(); return; }
+    if (!$('dialog').hidden) { if (e.key === 'Escape') $('dialogNo').click(); return; }
     if (drawMode) {
       if (e.key === 'Enter') finishDraw();
       else if (e.key === 'Escape') setDrawMode(false);
