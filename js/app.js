@@ -263,15 +263,11 @@
       const g1 = el('g', { class: 'handle', 'data-handle': 'rotate' }, layerUI);
       el('circle', { cx: rh[0], cy: rh[1], r: 26 * HS, fill: 'transparent' }, g1); // 넓은 터치 영역
       el('circle', { cx: rh[0], cy: rh[1], r: 13 * HS, fill: '#2563eb', stroke: '#fff', 'stroke-width': 2 }, g1);
-      const t1 = el('text', { x: rh[0], y: rh[1] + 5 * HS, 'text-anchor': 'middle', 'font-size': 14 * HS, fill: '#fff', 'pointer-events': 'none' }, g1);
-      t1.textContent = '⟳';
       // 크기 손잡이: 오른쪽 아래 모서리
       const sh = corners[2];
       const g2 = el('g', { class: 'handle', 'data-handle': 'scale' }, layerUI);
       el('circle', { cx: sh[0], cy: sh[1], r: 26 * HS, fill: 'transparent' }, g2); // 넓은 터치 영역
       el('rect', { x: sh[0] - 11 * HS, y: sh[1] - 11 * HS, width: 22 * HS, height: 22 * HS, rx: 5 * HS, fill: '#f59e0b', stroke: '#fff', 'stroke-width': 2 }, g2);
-      const t2 = el('text', { x: sh[0], y: sh[1] + 5 * HS, 'text-anchor': 'middle', 'font-size': 13 * HS, fill: '#fff', 'pointer-events': 'none' }, g2);
-      t2.textContent = '⤡';
     } else if (sel.length > 1) {
       const b = worldBBox(sel);
       el('rect', {
@@ -345,7 +341,7 @@
     $('btnSplit').disabled = !sel.some((s) => s.children);
     $('btnDraw').classList.toggle('active', drawMode);
     $('btnMulti').classList.toggle('active', multiMode);
-    $('btnMulti').textContent = (multiMode ? '☑' : '☐') + ' 여러 개 고르기';
+    $('btnMulti').textContent = multiMode ? '여러 개 고르기: 켜짐' : '여러 개 고르기';
     board.classList.toggle('drawing', drawMode);
     if (!sel.length) return;
     const single = sel.length === 1 ? sel[0] : null;
@@ -533,7 +529,7 @@
 
   function clearAll() {
     if (!shapes.length) return;
-    askConfirm('화이트보드의 모든 도형을 지울까요? (↶ 취소로 되돌릴 수 있어요)', () => {
+    askConfirm('화이트보드의 모든 도형을 지울까요? ([되돌리기]로 다시 살릴 수 있어요)', () => {
       pushHistory();
       shapes = [];
       selected.clear();
@@ -591,7 +587,7 @@
     selected = new Set([merged.id]);
     render();
     const holes = res.reduce((n, p) => n + p.length - 1, 0);
-    let msg = `✨ ${targets.length}개 조각으로 모양을 만들었어요!`;
+    let msg = `${targets.length}개 조각으로 모양을 만들었어요!`;
     if (res.length > 1) msg += ` (떨어진 덩어리 ${res.length}개)`;
     if (holes) msg += ` (구멍 ${holes}개)`;
     toast(msg);
