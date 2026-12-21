@@ -112,3 +112,11 @@ h2 { font-size: 15px; margin: 4px 0 10px; }
   .swatch { min-height: 34px; }
   input[type=range] { height: 32px; }
 }
+
+/* 도움말을 닫으면 오른쪽 칸을 접음 */
+body.no-panel { grid-template-columns: 180px 1fr 0; }
+body.no-panel .panel { display: none; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.panel-head h2 { margin: 4px 0; }
+.panel-head button { padding: 4px 10px; font-size: 13px; }
+@media (max-width: 900px) { body.no-panel { grid-template-columns: 130px 1fr 0; } }

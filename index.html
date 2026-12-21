@@ -30,6 +30,7 @@
       <span class="sep"></span>
       <button id="btnExport" title="화이트보드를 그림 파일(PNG)로 저장합니다">그림 저장</button>
       <button id="btnClear" class="danger" title="화이트보드의 모든 도형을 지웁니다">모두 지우기</button>
+      <button id="btnHelp" title="오른쪽 도움말 열기">도움말</button>
     </div>
   </header>
 
@@ -76,7 +77,10 @@
   </main>
 
   <aside class="panel" id="panel">
-    <h2>꾸미기</h2>
+    <div class="panel-head">
+      <h2 id="panelTitle">꾸미기</h2>
+      <button id="btnHelpClose" title="도움말 닫기">닫기</button>
+    </div>
     <div id="panelEmpty" class="muted">도형을 눌러 선택하면 색·크기·각도를 바꿀 수 있어요.<br><br>
       <b>여러 개 고르기</b>: 위의 [여러 개 고르기]를 켜고 도형을 하나씩 누르기 (Shift+클릭, 빈 곳을 끌어 상자로 감싸기도 돼요)<br><br>
       <b>모양 만들기</b>: 아무것도 선택하지 않으면 화이트보드의 모든 도형을 합쳐요.

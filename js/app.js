@@ -106,6 +106,8 @@
   let colorIdx = 0;
   let placeCount = 0;
   let multiMode = false; // '여러 개 고르기' 켜짐
+  let helpClosed = false; // 오른쪽 도움말 닫힘
+  try { helpClosed = localStorage.getItem('chilgyo-help-closed') === '1'; } catch (e) { /* 무시 */ }
 
   // ---------- 기하 ----------
   const rad = (d) => d * Math.PI / 180;
@@ -337,6 +339,12 @@
   function updatePanel() {
     const sel = selShapes();
     $('panelEmpty').hidden = sel.length > 0;
+    // 아무것도 안 골랐을 때는 도움말, 도움말을 닫았으면 오른쪽 칸을 접어 화이트보드를 넓게
+    $('panelTitle').textContent = sel.length ? '꾸미기' : '도움말';
+    $('btnHelpClose').hidden = sel.length > 0;
+    $('btnHelp').hidden = !helpClosed;
+    const collapse = helpClosed && !sel.length;
+    if (document.body.classList.contains('no-panel') !== collapse) document.body.classList.toggle('no-panel', collapse);
     $('panelBody').hidden = sel.length === 0;
     $('btnSplit').disabled = !sel.some((s) => s.children);
     $('btnDraw').classList.toggle('active', drawMode);
@@ -867,6 +875,14 @@
   // ---------- 버튼 / 키보드 ----------
   $('btnMerge').onclick = mergeShapes;
   $('btnSplit').onclick = splitShapes;
+  function setHelp(closed) {
+    helpClosed = closed;
+    try { localStorage.setItem('chilgyo-help-closed', closed ? '1' : '0'); } catch (e) { /* 무시 */ }
+    if (!closed) selected.clear();
+    render();
+  }
+  $('btnHelpClose').onclick = () => setHelp(true);
+  $('btnHelp').onclick = () => setHelp(false);
   $('btnMulti').onclick = () => {
     multiMode = !multiMode;
     if (multiMode) toast('여러 개 고르기: 합칠 도형들을 하나씩 톡톡 누르세요. 다시 누르면 빠져요');
