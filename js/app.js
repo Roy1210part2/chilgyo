@@ -9,7 +9,10 @@
 
   const SVGNS = 'http://www.w3.org/2000/svg';
   const STORE_KEY = 'chilgyo-board-v1';
-  const SNAP_DIST = 12;
+  // 손가락(터치) 화면이면 손잡이·자석 범위를 크게
+  const COARSE = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  const HS = COARSE ? 1.6 : 1; // 손잡이 크기 배율
+  const SNAP_DIST = COARSE ? 18 : 12;
   const ROT_STEP = 15;
 
   const board = document.getElementById('board');
@@ -102,6 +105,7 @@
   let snapMark = null;
   let colorIdx = 0;
   let placeCount = 0;
+  let multiMode = false; // '여러 개 고르기' 켜짐
 
   // ---------- 기하 ----------
   const rad = (d) => d * Math.PI / 180;
@@ -234,6 +238,7 @@
         'data-id': s.id,
       }, layerShapes);
     }
+    $('hint').hidden = shapes.length > 0;
     renderUI();
     updatePanel();
     save();
@@ -253,17 +258,19 @@
       // 회전 손잡이: 위쪽 가운데에서 바깥으로
       const top = toWorld(s, [(b.minX + b.maxX) / 2, b.minY]);
       const up = [Math.sin(rad(s.rot)), -Math.cos(rad(s.rot))];
-      const rh = [top[0] + up[0] * 30, top[1] + up[1] * 30];
+      const rh = [top[0] + up[0] * 30 * HS, top[1] + up[1] * 30 * HS];
       el('line', { x1: top[0], y1: top[1], x2: rh[0], y2: rh[1], stroke: '#2563eb', 'stroke-width': 1.5, 'pointer-events': 'none' }, layerUI);
       const g1 = el('g', { class: 'handle', 'data-handle': 'rotate' }, layerUI);
-      el('circle', { cx: rh[0], cy: rh[1], r: 13, fill: '#2563eb', stroke: '#fff', 'stroke-width': 2 }, g1);
-      const t1 = el('text', { x: rh[0], y: rh[1] + 5, 'text-anchor': 'middle', 'font-size': 14, fill: '#fff', 'pointer-events': 'none' }, g1);
+      el('circle', { cx: rh[0], cy: rh[1], r: 26 * HS, fill: 'transparent' }, g1); // 넓은 터치 영역
+      el('circle', { cx: rh[0], cy: rh[1], r: 13 * HS, fill: '#2563eb', stroke: '#fff', 'stroke-width': 2 }, g1);
+      const t1 = el('text', { x: rh[0], y: rh[1] + 5 * HS, 'text-anchor': 'middle', 'font-size': 14 * HS, fill: '#fff', 'pointer-events': 'none' }, g1);
       t1.textContent = '⟳';
       // 크기 손잡이: 오른쪽 아래 모서리
       const sh = corners[2];
       const g2 = el('g', { class: 'handle', 'data-handle': 'scale' }, layerUI);
-      el('rect', { x: sh[0] - 11, y: sh[1] - 11, width: 22, height: 22, rx: 5, fill: '#f59e0b', stroke: '#fff', 'stroke-width': 2 }, g2);
-      const t2 = el('text', { x: sh[0], y: sh[1] + 5, 'text-anchor': 'middle', 'font-size': 13, fill: '#fff', 'pointer-events': 'none' }, g2);
+      el('circle', { cx: sh[0], cy: sh[1], r: 26 * HS, fill: 'transparent' }, g2); // 넓은 터치 영역
+      el('rect', { x: sh[0] - 11 * HS, y: sh[1] - 11 * HS, width: 22 * HS, height: 22 * HS, rx: 5 * HS, fill: '#f59e0b', stroke: '#fff', 'stroke-width': 2 }, g2);
+      const t2 = el('text', { x: sh[0], y: sh[1] + 5 * HS, 'text-anchor': 'middle', 'font-size': 13 * HS, fill: '#fff', 'pointer-events': 'none' }, g2);
       t2.textContent = '⤡';
     } else if (sel.length > 1) {
       const b = worldBBox(sel);
@@ -337,6 +344,8 @@
     $('panelBody').hidden = sel.length === 0;
     $('btnSplit').disabled = !sel.some((s) => s.children);
     $('btnDraw').classList.toggle('active', drawMode);
+    $('btnMulti').classList.toggle('active', multiMode);
+    $('btnMulti').textContent = (multiMode ? '☑' : '☐') + ' 여러 개 고르기';
     board.classList.toggle('drawing', drawMode);
     if (!sel.length) return;
     const single = sel.length === 1 ? sel[0] : null;
@@ -724,25 +733,28 @@
 
     const target = e.target.closest('.shape');
     const s = target ? getShape(+target.dataset.id) : null;
+    const multi = multiMode || e.shiftKey || e.ctrlKey || e.metaKey;
     if (s) {
-      if (e.shiftKey || e.ctrlKey || e.metaKey) {
-        if (selected.has(s.id)) { selected.delete(s.id); render(); return; }
-        selected.add(s.id);
+      // 여러 개 고르기: 안 골라진 도형은 더하고, 이미 골라진 도형은 '끌지 않고 톡' 누르면 빼기
+      let untoggle = null;
+      if (multi) {
+        if (selected.has(s.id)) untoggle = s.id;
+        else selected.add(s.id);
       } else if (!selected.has(s.id)) {
         selected = new Set([s.id]);
       }
       render();
       const msel = selShapes();
       drag = {
-        type: 'move', start: p, moved: false,
+        type: 'move', start: p, moved: false, untoggle, touch: e.pointerType === 'touch',
         orig: new Map(msel.map((m) => [m.id, [m.x, m.y]])),
         snap: prepareSnap(msel),
       };
       return;
     }
 
-    if (!(e.shiftKey || e.ctrlKey || e.metaKey)) selected.clear();
-    drag = { type: 'box', start: p, cur: null, base: new Set(selected) };
+    if (!multi) selected.clear();
+    drag = { type: 'box', start: p, cur: null, base: new Set(selected), touch: e.pointerType === 'touch' };
     render();
   });
 
@@ -752,7 +764,7 @@
     if (!drag) return;
     const d = [p[0] - drag.start[0], p[1] - drag.start[1]];
     if (!drag.moved) {
-      if (Math.hypot(d[0], d[1]) < 3) return;
+      if (Math.hypot(d[0], d[1]) < (drag.touch ? 8 : 3)) return;
       drag.moved = true;
       if (drag.type !== 'box') pushHistory();
     }
@@ -798,6 +810,7 @@
 
   function endDrag() {
     if (!drag) return;
+    if (drag.type === 'move' && !drag.moved && drag.untoggle != null) selected.delete(drag.untoggle);
     drag = null;
     snapMark = null;
     render();
@@ -858,6 +871,13 @@
   // ---------- 버튼 / 키보드 ----------
   $('btnMerge').onclick = mergeShapes;
   $('btnSplit').onclick = splitShapes;
+  $('btnMulti').onclick = () => {
+    multiMode = !multiMode;
+    if (multiMode) toast('여러 개 고르기: 합칠 도형들을 하나씩 톡톡 누르세요. 다시 누르면 빠져요');
+    render();
+  };
+  $('btnSelAll').onclick = () => { selected = new Set(shapes.map((s) => s.id)); render(); };
+  $('btnSelNone').onclick = () => { selected.clear(); render(); };
   $('btnUndo').onclick = undo;
   $('btnRedo').onclick = redo;
   $('btnDraw').onclick = () => setDrawMode(!drawMode);

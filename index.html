@@ -14,6 +14,10 @@
       <button id="btnMerge" class="primary" title="선택한 도형(선택이 없으면 전체)의 겹치거나 맞닿은 변을 합쳐 하나의 모양으로 만듭니다">✨ 모양 만들기</button>
       <button id="btnSplit" title="합친 모양을 다시 원래 조각으로 나눕니다">✂️ 나누기</button>
       <span class="sep"></span>
+      <button id="btnMulti" title="켜 두면 도형을 누를 때마다 하나씩 골라져요 (태블릿용)">☐ 여러 개 고르기</button>
+      <button id="btnSelAll" title="화이트보드의 모든 도형 고르기">전체 고르기</button>
+      <button id="btnSelNone" title="고른 것 모두 풀기">고르기 풀기</button>
+      <span class="sep"></span>
       <button id="btnUndo" title="실행 취소 (Ctrl+Z)">↶ 취소</button>
       <button id="btnRedo" title="다시 실행 (Ctrl+Y)">↷ 다시</button>
       <span class="sep"></span>
@@ -74,7 +78,7 @@
   <aside class="panel" id="panel">
     <h2>꾸미기</h2>
     <div id="panelEmpty" class="muted">도형을 눌러 선택하면 색·크기·각도를 바꿀 수 있어요.<br><br>
-      <b>여러 개 선택</b>: Shift를 누른 채 클릭하거나, 빈 곳을 끌어서 상자로 고르기<br><br>
+      <b>여러 개 고르기</b>: 위의 [☐ 여러 개 고르기]를 켜고 도형을 하나씩 누르기 (Shift+클릭, 빈 곳을 끌어 상자로 감싸기도 돼요)<br><br>
       <b>모양 만들기</b>: 아무것도 선택하지 않으면 화이트보드의 모든 도형을 합쳐요.
     </div>
     <div id="panelBody" hidden>

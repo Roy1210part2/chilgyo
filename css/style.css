@@ -100,3 +100,13 @@ h2 { font-size: 15px; margin: 4px 0 10px; }
 .dialog-box { background: #fff; border-radius: 14px; padding: 20px 22px; box-shadow: 0 10px 30px rgba(0,0,0,.2); max-width: 320px; }
 .dialog-box p { margin: 0 0 16px; font-size: 15px; }
 .dialog-btns { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* 손가락(터치) 화면: 버튼을 크게 */
+@media (pointer: coarse) {
+  button { min-height: 44px; padding: 8px 12px; font-size: 15px; }
+  .seg button, .btn-grid button { min-height: 44px; }
+  .toggle { min-height: 44px; }
+  .toggle input { width: 22px; height: 22px; }
+  .swatch { min-height: 34px; }
+  input[type=range] { height: 32px; }
+}
