@@ -106,6 +106,13 @@
   let colorIdx = 0;
   let placeCount = 0;
   let multiMode = false; // '여러 개 고르기' 켜짐
+  // 화면 보기(줌·이동): 화면 좌표 = 세계 좌표 * z + (px, py)
+  const view = { z: 1, px: 0, py: 0 };
+  const ZMIN = 0.25, ZMAX = 4;
+  let panMode = false; // '화면 이동' 켜짐
+  let spaceDown = false;
+  const pointers = new Map();
+  let pinch = null;
   let helpClosed = false; // 오른쪽 도움말 닫힘
   try { helpClosed = localStorage.getItem('chilgyo-help-closed') === '1'; } catch (e) { /* 무시 */ }
 
@@ -212,6 +219,7 @@
   function el(tag, attrs, parent) {
     const e = document.createElementNS(SVGNS, tag);
     for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (attrs.stroke && !attrs['vector-effect']) e.setAttribute('vector-effect', 'non-scaling-stroke');
     if (parent) parent.appendChild(e);
     return e;
   }
@@ -248,6 +256,8 @@
 
   function renderUI() {
     layerUI.textContent = '';
+    const Z = 1 / view.z;     // 화면에서 늘 같은 크기로 보이게
+    const K = HS * Z;
     const sel = selShapes();
     if (sel.length === 1 && !drawMode) {
       const s = sel[0];
@@ -260,20 +270,20 @@
       // 회전 손잡이: 위쪽 가운데에서 바깥으로
       const top = toWorld(s, [(b.minX + b.maxX) / 2, b.minY]);
       const up = [Math.sin(rad(s.rot)), -Math.cos(rad(s.rot))];
-      const rh = [top[0] + up[0] * 30 * HS, top[1] + up[1] * 30 * HS];
+      const rh = [top[0] + up[0] * 30 * K, top[1] + up[1] * 30 * K];
       el('line', { x1: top[0], y1: top[1], x2: rh[0], y2: rh[1], stroke: '#2563eb', 'stroke-width': 1.5, 'pointer-events': 'none' }, layerUI);
       const g1 = el('g', { class: 'handle', 'data-handle': 'rotate' }, layerUI);
-      el('circle', { cx: rh[0], cy: rh[1], r: 26 * HS, fill: 'transparent' }, g1); // 넓은 터치 영역
-      el('circle', { cx: rh[0], cy: rh[1], r: 13 * HS, fill: '#2563eb', stroke: '#fff', 'stroke-width': 2 }, g1);
+      el('circle', { cx: rh[0], cy: rh[1], r: 26 * K, fill: 'transparent' }, g1); // 넓은 터치 영역
+      el('circle', { cx: rh[0], cy: rh[1], r: 13 * K, fill: '#2563eb', stroke: '#fff', 'stroke-width': 2 }, g1);
       // 크기 손잡이: 오른쪽 아래 모서리
       const sh = corners[2];
       const g2 = el('g', { class: 'handle', 'data-handle': 'scale' }, layerUI);
-      el('circle', { cx: sh[0], cy: sh[1], r: 26 * HS, fill: 'transparent' }, g2); // 넓은 터치 영역
-      el('rect', { x: sh[0] - 11 * HS, y: sh[1] - 11 * HS, width: 22 * HS, height: 22 * HS, rx: 5 * HS, fill: '#f59e0b', stroke: '#fff', 'stroke-width': 2 }, g2);
+      el('circle', { cx: sh[0], cy: sh[1], r: 26 * K, fill: 'transparent' }, g2); // 넓은 터치 영역
+      el('rect', { x: sh[0] - 11 * K, y: sh[1] - 11 * K, width: 22 * K, height: 22 * K, rx: 5 * K, fill: '#f59e0b', stroke: '#fff', 'stroke-width': 2 }, g2);
     } else if (sel.length > 1) {
       const b = worldBBox(sel);
       el('rect', {
-        x: b.minX - 6, y: b.minY - 6, width: b.maxX - b.minX + 12, height: b.maxY - b.minY + 12,
+        x: b.minX - 6 * Z, y: b.minY - 6 * Z, width: b.maxX - b.minX + 12 * Z, height: b.maxY - b.minY + 12 * Z,
         fill: 'none', stroke: '#93c5fd', 'stroke-width': 1, 'stroke-dasharray': '4 4', 'pointer-events': 'none',
       }, layerUI);
     }
@@ -285,7 +295,7 @@
       }, layerUI);
     }
     if (snapMark) {
-      el('circle', { cx: snapMark[0], cy: snapMark[1], r: 7, fill: 'none', stroke: '#e11d48', 'stroke-width': 2.5, 'pointer-events': 'none' }, layerUI);
+      el('circle', { cx: snapMark[0], cy: snapMark[1], r: 7 * Z, fill: 'none', stroke: '#e11d48', 'stroke-width': 2.5, 'pointer-events': 'none' }, layerUI);
     }
     if (drawMode && drawPts.length) {
       const pts = cursor ? [...drawPts, cursor] : drawPts;
@@ -294,7 +304,7 @@
         fill: 'rgba(255,212,59,.35)', stroke: '#334155', 'stroke-width': 2, 'stroke-dasharray': '6 4', 'pointer-events': 'none',
       }, layerUI);
       drawPts.forEach((p, i) => {
-        el('circle', { cx: p[0], cy: p[1], r: i === 0 ? 9 : 5, fill: i === 0 ? '#16a34a' : '#334155', stroke: '#fff', 'stroke-width': 2, 'pointer-events': 'none' }, layerUI);
+        el('circle', { cx: p[0], cy: p[1], r: (i === 0 ? 9 : 5) * Z, fill: i === 0 ? '#16a34a' : '#334155', stroke: '#fff', 'stroke-width': 2, 'pointer-events': 'none' }, layerUI);
       });
     }
   }
@@ -382,7 +392,11 @@
 
   function boardCenter() {
     const r = board.getBoundingClientRect();
-    return [r.width / 2, r.height / 2];
+    return toBoard([r.width / 2, r.height / 2]);
+  }
+  // 화면(보드 안) 좌표 → 세계 좌표
+  function toBoard([x, y]) {
+    return [(x - view.px) / view.z, (y - view.py) / view.z];
   }
 
   function addShape(pts) {
@@ -426,15 +440,17 @@
   function addShapeSet() {
     pushHistory();
     const r = board.getBoundingClientRect();
+    const [left, topY] = toBoard([0, 0]);
+    const right = toBoard([r.width, 0])[0];
     const sizes = [0.6, 1, 1.4];
     const list = SHAPES.map((s, i) => ({ pts: s.pts, scale: sizes[i % 3] * placeSize }));
     const margin = 20, gap = 16;
-    let x = margin, y = margin, rowH = 0;
+    let x = left + margin, y = topY + margin, rowH = 0;
     const ids = [];
     for (const it of list) {
       const b = bboxOf([it.pts]);
       const w = (b.maxX - b.minX) * it.scale, h = (b.maxY - b.minY) * it.scale;
-      if (x + w > r.width - margin && x > margin) { x = margin; y += rowH + gap; rowH = 0; }
+      if (x + w > right - margin && x > left + margin) { x = left + margin; y += rowH + gap; rowH = 0; }
       const s = {
         id: nextId++, geom: [[clone(it.pts)]],
         x: x - b.minX * it.scale, y: y - b.minY * it.scale,
@@ -670,7 +686,7 @@
     };
   }
   function findSnap(sn, d) {
-    let best = null, bestD = SNAP_DIST, mark = null;
+    let best = null, bestD = SNAP_DIST / view.z, mark = null;
     // 1) 꼭짓점 ↔ 꼭짓점
     for (const v of sn.mVerts) {
       const m = [v[0] + d[0], v[1] + d[1]];
@@ -698,9 +714,69 @@
   }
 
   // ---------- 포인터 ----------
-  function pt(e) {
+  function sp(e) {
     const r = board.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
+  }
+  const pt = (e) => toBoard(sp(e));
+
+  // ---------- 줌 / 화면 이동 ----------
+  function applyView() {
+    const t = `translate(${view.px} ${view.py}) scale(${view.z})`;
+    $('viewport').setAttribute('transform', t);
+    $('grid').setAttribute('patternTransform', t);
+    $('zoomLabel').textContent = Math.round(view.z * 100) + '%';
+    document.querySelectorAll('.gridline').forEach((g) => g.setAttribute('stroke-width', 1 / view.z)); // 모눈 선 굵기 유지
+  }
+  // 화면의 한 점(sx, sy)을 고정한 채로 배율 바꾸기
+  function zoomAt(z, sx, sy) {
+    z = Math.max(ZMIN, Math.min(ZMAX, z));
+    const [wx, wy] = toBoard([sx, sy]);
+    view.z = z;
+    view.px = sx - wx * z;
+    view.py = sy - wy * z;
+    applyView();
+    renderUI();
+  }
+  function zoomCenter(f) {
+    const r = board.getBoundingClientRect();
+    zoomAt(view.z * f, r.width / 2, r.height / 2);
+  }
+  function zoomReset() {
+    const r = board.getBoundingClientRect();
+    zoomAt(1, r.width / 2, r.height / 2);
+  }
+  function zoomFit() {
+    if (!shapes.length) { view.z = 1; view.px = 0; view.py = 0; applyView(); renderUI(); return; }
+    const r = board.getBoundingClientRect();
+    const b = worldBBox(shapes);
+    const pad = 40;
+    const z = Math.max(ZMIN, Math.min(ZMAX, Math.min((r.width - pad * 2) / Math.max(b.maxX - b.minX, 1), (r.height - pad * 2) / Math.max(b.maxY - b.minY, 1))));
+    view.z = z;
+    view.px = r.width / 2 - (b.minX + b.maxX) / 2 * z;
+    view.py = r.height / 2 - (b.minY + b.maxY) / 2 * z;
+    applyView();
+    renderUI();
+  }
+  board.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const [sx, sy] = sp(e);
+    const k = e.ctrlKey ? 0.01 : 0.0015; // 트랙패드 핀치는 ctrlKey와 함께 옴
+    zoomAt(view.z * Math.exp(-e.deltaY * k), sx, sy);
+  }, { passive: false });
+  function startPinch() {
+    const [a, b] = [...pointers.values()];
+    pinch = { d0: Math.max(dist(a, b), 1), mid0: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], z0: view.z, px0: view.px, py0: view.py };
+  }
+  function movePinch() {
+    const [a, b] = [...pointers.values()];
+    const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const z = Math.max(ZMIN, Math.min(ZMAX, pinch.z0 * dist(a, b) / pinch.d0));
+    // 처음 두 손가락 가운데 있던 세계 점이 지금 가운데로 오게
+    const wx = (pinch.mid0[0] - pinch.px0) / pinch.z0, wy = (pinch.mid0[1] - pinch.py0) / pinch.z0;
+    view.z = z; view.px = mid[0] - wx * z; view.py = mid[1] - wy * z;
+    applyView();
+    renderUI();
   }
 
   function hitShape(p) {
@@ -714,12 +790,29 @@
   }
 
   board.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    const p = pt(e);
+    if (e.button !== 0 && e.button !== 1) return;
     board.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, sp(e));
+    // 두 손가락: 확대·축소와 화면 이동
+    if (pointers.size === 2) {
+      if (drag && drag.type === 'box') selected = new Set(drag.base);
+      drag = null;
+      snapMark = null;
+      startPinch();
+      render();
+      return;
+    }
+    if (pointers.size > 2 || pinch) return;
+    // 화면 이동: [화면 이동] 켜짐, 스페이스 누른 채, 또는 가운데 버튼
+    if (panMode || spaceDown || e.button === 1) {
+      e.preventDefault();
+      drag = { type: 'pan', s0: sp(e), px0: view.px, py0: view.py };
+      return;
+    }
+    const p = pt(e);
 
     if (drawMode) {
-      if (drawPts.length >= 3 && dist(p, drawPts[0]) < 14) { finishDraw(); return; }
+      if (drawPts.length >= 3 && dist(p, drawPts[0]) < 14 / view.z) { finishDraw(); return; }
       drawPts.push(p);
       renderUI();
       return;
@@ -763,12 +856,21 @@
   });
 
   board.addEventListener('pointermove', (e) => {
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, sp(e));
+    if (pinch) { if (pointers.size >= 2) movePinch(); return; }
+    if (drag && drag.type === 'pan') {
+      const s2 = sp(e);
+      view.px = drag.px0 + s2[0] - drag.s0[0];
+      view.py = drag.py0 + s2[1] - drag.s0[1];
+      applyView();
+      return;
+    }
     const p = pt(e);
     if (drawMode) { cursor = p; renderUI(); return; }
     if (!drag) return;
     const d = [p[0] - drag.start[0], p[1] - drag.start[1]];
     if (!drag.moved) {
-      if (Math.hypot(d[0], d[1]) < (drag.touch ? 8 : 3)) return;
+      if (Math.hypot(d[0], d[1]) * view.z < (drag.touch ? 8 : 3)) return;
       drag.moved = true;
       if (drag.type !== 'box') pushHistory();
     }
@@ -819,8 +921,13 @@
     snapMark = null;
     render();
   }
-  board.addEventListener('pointerup', endDrag);
-  board.addEventListener('pointercancel', endDrag);
+  function pointerEnd(e) {
+    pointers.delete(e.pointerId);
+    if (pinch) { if (pointers.size < 2) pinch = null; return; }
+    endDrag();
+  }
+  board.addEventListener('pointerup', pointerEnd);
+  board.addEventListener('pointercancel', pointerEnd);
 
   // ---------- 그림 저장 ----------
   function exportPNG() {
@@ -882,6 +989,17 @@
     render();
   }
   $('btnHelpClose').onclick = () => setHelp(true);
+  $('btnZoomIn').onclick = () => zoomCenter(1.25);
+  $('btnZoomOut').onclick = () => zoomCenter(1 / 1.25);
+  $('zoomLabel').onclick = zoomReset;
+  $('btnZoomFit').onclick = zoomFit;
+  $('btnPan').onclick = () => {
+    panMode = !panMode;
+    $('btnPan').classList.toggle('active', panMode);
+    board.classList.toggle('panning', panMode);
+    if (panMode) toast('화면 이동: 화이트보드를 끌면 화면이 움직여요. 다시 누르면 꺼져요');
+  };
+  window.addEventListener('keyup', (e) => { if (e.code === 'Space') { spaceDown = false; board.classList.toggle('panning', panMode); } });
   $('btnHelp').onclick = () => setHelp(false);
   $('btnMulti').onclick = () => {
     multiMode = !multiMode;
@@ -927,6 +1045,10 @@
   window.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') return;
     const mod = e.ctrlKey || e.metaKey;
+    if (e.code === 'Space') { e.preventDefault(); spaceDown = true; board.classList.add('panning'); return; }
+    if (mod && (e.key === '=' || e.key === '+')) { e.preventDefault(); zoomCenter(1.25); return; }
+    if (mod && e.key === '-') { e.preventDefault(); zoomCenter(1 / 1.25); return; }
+    if (mod && e.key === '0') { e.preventDefault(); zoomReset(); return; }
     if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); undo(); return; }
     if (mod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); redo(); return; }
     if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSel(); return; }
@@ -958,5 +1080,6 @@
   // ---------- 시작 ----------
   buildPalette();
   load();
+  applyView();
   render();
 })();

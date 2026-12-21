@@ -52,18 +52,27 @@
     <svg id="board" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <pattern id="gridSmall" width="20" height="20" patternUnits="userSpaceOnUse">
-          <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e8edf3" stroke-width="1"/>
+          <path class="gridline" d="M 20 0 L 0 0 0 20" fill="none" stroke="#e8edf3" stroke-width="1"/>
         </pattern>
         <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse">
           <rect width="100" height="100" fill="url(#gridSmall)"/>
-          <path d="M 100 0 L 0 0 0 100" fill="none" stroke="#d5dde7" stroke-width="1"/>
+          <path class="gridline" d="M 100 0 L 0 0 0 100" fill="none" stroke="#d5dde7" stroke-width="1"/>
         </pattern>
       </defs>
       <rect id="bg" x="0" y="0" width="100%" height="100%" fill="url(#grid)"/>
-      <g id="layerShapes"></g>
-      <g id="layerUI"></g>
+      <g id="viewport">
+        <g id="layerShapes"></g>
+        <g id="layerUI"></g>
+      </g>
     </svg>
-    <div id="hint" class="hint">왼쪽에서 도형을 눌러 화이트보드에 놓고, 끌어서 옮기고, 손잡이로 돌리거나 크기를 바꿔 보세요. 도형끼리 겹쳐도 괜찮아요!</div>
+    <div id="hint" class="hint">왼쪽에서 도형을 눌러 화이트보드에 놓고, 끌어서 옮기고, 손잡이로 돌리거나 크기를 바꿔 보세요. 도형끼리 겹쳐도 괜찮아요! 확대·축소는 마우스 휠이나 두 손가락으로 해요.</div>
+    <div class="zoombar">
+      <button id="btnZoomOut" title="축소 (Ctrl -)">축소</button>
+      <button id="zoomLabel" title="100%로 되돌리기 (Ctrl 0)">100%</button>
+      <button id="btnZoomIn" title="확대 (Ctrl +)">확대</button>
+      <button id="btnZoomFit" title="모든 도형이 한눈에 보이게">전체 보기</button>
+      <button id="btnPan" title="켜 두면 화이트보드를 끌어 화면을 옮겨요 (스페이스를 누른 채 끌어도 돼요)">화면 이동</button>
+    </div>
     <div id="toast" class="toast"></div>
     <div id="dialog" class="dialog" hidden>
       <div class="dialog-box">
